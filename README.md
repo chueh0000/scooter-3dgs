@@ -4,6 +4,8 @@ End-to-end, CUDA-accelerated **3D Gaussian Splatting (3DGS)** reconstruction and
 
 ![Cropped Scooter 3DGS — Dark Studio Views](assets/scooter_studio_dark.jpg)
 
+> **Download the 3D Model**: Grab [`scooter_only_public.ply`](https://github.com/chueh0000/scooter-3dgs/releases/download/v1.0.0/scooter_only_public.ply) (`20.7 MB`, `92k` Gaussians, leveled upright on $z=0$, rear license plate anonymized in 3D) from the **[v1.0.0 Release](https://github.com/chueh0000/scooter-3dgs/releases/tag/v1.0.0)** — drag and drop directly into **[SuperSplat](https://supersplat.playcanvas.com/editor)** or run `04_view_splat.py` to orbit it in real time.
+
 <details>
 <summary>View on white studio background</summary>
 
@@ -23,6 +25,7 @@ Tested end-to-end on a 4m 35s 4K 30 fps H.265 Blackmagic Camera capture of a **S
 | **2. GPU Structure-from-Motion** | `250 / 250` registered (**100%**) | GPU `pycolmap` (`OPENCV` → `PINHOLE`), `158,018` sparse 3D points, **`1.06 px`** mean reprojection error at 4K |
 | **3. 3DGS Training (`gsplat` MCMC)** | `30,000` steps (`~59 min`) | **`PSNR 25.91 dB`**, **`SSIM 0.8617`**, **`LPIPS 0.172`**, **~77 FPS** @ `1881×1058`, peak VRAM **`2.3 GB / 6.0 GB`** |
 | **4. Automatic Background Cropping** | `scooter_only.ply` (`20.6 MB`) | RANSAC ground-plane fit (`4.83°` tilt), OBB + KD-tree floater pruning (`1,000,000 → 91,571` Gaussians), leveled upright on $z=0$ with exact degree-3 SH rotation |
+| **5. 3D License Plate Anonymization** | `scooter_only_public.ply` (`20.7 MB`) | Depth-unprojected RANSAC plate plane; permanently wipes original digit SH colors in 3D + adds crisp blank-plate surface |
 
 ![Held-Out Validation Comparison: Ground Truth vs 3DGS Render](assets/val_comparison.jpg)
 
@@ -38,8 +41,10 @@ flowchart LR
     D --> E["point_cloud_29999.ply<br/>(Full Scene)"]
     E --> F["05_crop_scooter.py<br/>(RANSAC Floor + OBB + SH Align)"]
     F --> G["scooter_only.ply<br/>(Standalone Object)"]
+    G --> I["06_anonymize_plate.py<br/>(3D Blank Plate)"]
+    I --> J["scooter_only_public.ply<br/>(Public Release)"]
     E --> H["04_view_splat.py<br/>(Interactive Viser Web Viewer)"]
-    G --> H
+    J --> H
 ```
 
 ---
@@ -56,6 +61,7 @@ flowchart LR
 │   ├── 03_train_3dgs.py        # 6 GB VRAM-tuned gsplat MCMC trainer (--packed, --antialiased, --save_ply)
 │   ├── 04_view_splat.py        # Local browser 3DGS viewer (viser + nerfview + gsplat)
 │   ├── 05_crop_scooter.py      # RANSAC floor removal, OBB + KD-tree floater pruning, upright SH-exact alignment
+│   ├── 06_anonymize_plate.py   # 3D depth-unprojected RANSAC license plate erasure for public sharing
 │   └── run_pipeline.py         # Single-command orchestrator (01 -> 02 -> 03)
 ├── inputs/                     # Place your raw .mov / .mp4 videos here (gitignored)
 ├── datasets/                   # Generated frames & COLMAP reconstructions (gitignored)
@@ -108,22 +114,28 @@ Drop your video into `inputs/scooter.mov` and run:
 - `--pose_opt` refines subtle camera/focus-breathing residuals; `--bilateral_grid` compensates for mild outdoor exposure drift across longer captures.
 - Final full-scene output: `outputs/scooter/ply/point_cloud_29999.ply`
 
-### 2. Crop Background into a Standalone Object `.ply`
-Preserves `point_cloud_29999.ply` untouched and creates a leveled, centered `scooter_only.ply`:
+### 2. Crop Background & Anonymize License Plate in 3D
+Preserves `point_cloud_29999.ply` untouched and generates a leveled, centered standalone `.ply` (plus an optional public-safe version with the license plate permanently blanked in 3D):
 
 ```bash
+# Crop background & level upright onto z=0
 .venv/bin/python scripts/05_crop_scooter.py \
     --input_ply outputs/scooter/ply/point_cloud_29999.ply \
     --output_ply outputs/scooter/ply/scooter_only.ply \
     --data_dir datasets/scooter/undistorted
+
+# Optional: erase rear license plate digits directly in 3D for public sharing
+.venv/bin/python scripts/06_anonymize_plate.py \
+    --input_ply outputs/scooter/ply/scooter_only.ply \
+    --output_ply outputs/scooter/ply/scooter_only_public.ply
 ```
 
 ### 3. Inspect Locally in Your Browser
 
 ```bash
-# View cropped scooter-only model
+# View cropped public scooter model
 .venv/bin/python scripts/04_view_splat.py \
-    --ply outputs/scooter/ply/scooter_only.ply \
+    --ply outputs/scooter/ply/scooter_only_public.ply \
     --port 8081
 
 # View full scene with background
