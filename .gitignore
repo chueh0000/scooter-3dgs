@@ -26,6 +26,7 @@ outputs/*
 *.mp4
 *.MP4
 *.ply
+!docs/scooter.compressed.ply
 *.splat
 *.spz
 *.pt

@@ -4,7 +4,9 @@ End-to-end, CUDA-accelerated **3D Gaussian Splatting (3DGS)** reconstruction and
 
 ![Cropped Scooter 3DGS — Dark Studio Views](assets/scooter_studio_dark.jpg)
 
-> **Download the 3D Model**: Grab [`scooter_only_public.ply`](https://github.com/chueh0000/scooter-3dgs/releases/download/v1.0.0/scooter_only_public.ply) (`20.7 MB`, `92k` Gaussians, leveled upright on $z=0$, rear license plate anonymized in 3D) from the **[v1.0.0 Release](https://github.com/chueh0000/scooter-3dgs/releases/tag/v1.0.0)** — drag and drop directly into **[SuperSplat](https://supersplat.playcanvas.com/editor)** or run `04_view_splat.py` to orbit it in real time.
+> **Live 3D Viewer (GitHub Pages)**: **[Open Interactive Scooter 3DGS Viewer →](https://chueh0000.github.io/scooter-3dgs/)** *(runs directly in your browser via WebGL2 + Spark.js — drag to orbit, scroll to zoom, dark/light studio themes, camera presets)*
+>
+> **Download the Full `.ply` Model**: Grab [`scooter_only_public.ply`](https://github.com/chueh0000/scooter-3dgs/releases/download/v1.0.0/scooter_only_public.ply) (`20.7 MB`, `92k` Gaussians, leveled upright on $z=0$, rear license plate anonymized in 3D) from the **[v1.0.0 Release](https://github.com/chueh0000/scooter-3dgs/releases/tag/v1.0.0)** — drag and drop into **[SuperSplat](https://supersplat.playcanvas.com/editor)** or run `04_view_splat.py`.
 
 <details>
 <summary>View on white studio background</summary>
@@ -26,6 +28,7 @@ Tested end-to-end on a 4m 35s 4K 30 fps H.265 Blackmagic Camera capture of a **S
 | **3. 3DGS Training (`gsplat` MCMC)** | `30,000` steps (`~59 min`) | **`PSNR 25.91 dB`**, **`SSIM 0.8617`**, **`LPIPS 0.172`**, **~77 FPS** @ `1881×1058`, peak VRAM **`2.3 GB / 6.0 GB`** |
 | **4. Automatic Background Cropping** | `scooter_only.ply` (`20.6 MB`) | RANSAC ground-plane fit (`4.83°` tilt), OBB + KD-tree floater pruning (`1,000,000 → 91,571` Gaussians), leveled upright on $z=0$ with exact degree-3 SH rotation |
 | **5. 3D License Plate Anonymization** | `scooter_only_public.ply` (`20.7 MB`) | Depth-unprojected RANSAC plate plane; permanently wipes original digit SH colors in 3D + adds crisp blank-plate surface |
+| **6. GitHub Pages WebGL Viewer** | `docs/scooter.compressed.ply` (`5.4 MB`) | PlayCanvas/SuperSplat compressed PLY (preserving full SH3 reflections) rendered in-browser with Three.js + Spark.js |
 
 ![Held-Out Validation Comparison: Ground Truth vs 3DGS Render](assets/val_comparison.jpg)
 
@@ -43,6 +46,7 @@ flowchart LR
     F --> G["scooter_only.ply<br/>(Standalone Object)"]
     G --> I["06_anonymize_plate.py<br/>(3D Blank Plate)"]
     I --> J["scooter_only_public.ply<br/>(Public Release)"]
+    J --> K["docs/index.html<br/>(GitHub Pages Viewer)"]
     E --> H["04_view_splat.py<br/>(Interactive Viser Web Viewer)"]
     J --> H
 ```
@@ -54,6 +58,9 @@ flowchart LR
 ```text
 .
 ├── assets/                     # Compact showcase renders for documentation
+├── docs/
+│   ├── index.html              # GitHub Pages interactive WebGL2 3DGS viewer (Three.js + Spark.js)
+│   └── scooter.compressed.ply  # 5.4 MB compressed PLY (full SH3, anonymized plate) served by GitHub Pages
 ├── scripts/
 │   ├── setup_env.sh            # Reproducible .venv + PyTorch + pycolmap + gsplat + fused-ssim setup
 │   ├── 01_extract_frames.py    # Streaming FFmpeg extractor with Variance-of-Laplacian blur rejection & HDR->SDR check

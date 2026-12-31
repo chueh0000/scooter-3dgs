@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SYM Z1 Scooter — Interactive 3D Gaussian Splatting Viewer</title>
+  <meta name="description" content="Interactive WebGL 3D Gaussian Splatting viewer of a SYM Z1 scooter reconstructed from 4K iPhone Blackmagic Camera footage." />
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel-bg: rgba(18, 22, 30, 0.72);
+      --panel-border: rgba(255, 255, 255, 0.12);
+      --text: #f3f5f8;
+      --text-muted: rgba(243, 245, 248, 0.65);
+      --btn-bg: rgba(255, 255, 255, 0.08);
+      --btn-hover: rgba(255, 255, 255, 0.18);
+      --accent: #3b82f6;
+      --accent-text: #ffffff;
+    }
+
+    body.light {
+      --bg: #f3f5f8;
+      --panel-bg: rgba(255, 255, 255, 0.78);
+      --panel-border: rgba(15, 23, 42, 0.12);
+      --text: #0f172a;
+      --text-muted: rgba(15, 23, 42, 0.62);
+      --btn-bg: rgba(15, 23, 42, 0.06);
+      --btn-hover: rgba(15, 23, 42, 0.13);
+      --accent: #2563eb;
+      --accent-text: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      transition: background 0.3s ease;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hud-top {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 12px;
+    }
+
+    .card {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 14px;
+      padding: 12px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+    }
+
+    .title {
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      margin: 0;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 3px 0 0 0;
+    }
+
+    .top-links {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--text);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 12px;
+      padding: 9px 13px;
+      font-size: 12.5px;
+      font-weight: 550;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+      transition: background 0.18s ease, transform 0.15s ease;
+    }
+
+    .link-btn:hover {
+      background: var(--btn-hover);
+      transform: translateY(-1px);
+    }
+
+    .dock {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      max-width: calc(100vw - 24px);
+      z-index: 10;
+    }
+
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: var(--panel-border);
+      margin: 0 4px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid transparent;
+      background: var(--btn-bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 550;
+      padding: 7px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      background: var(--btn-hover);
+    }
+
+    button.active {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .hint {
+      position: fixed;
+      bottom: 22px;
+      left: 18px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      pointer-events: none;
+      z-index: 9;
+    }
+
+    #loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: var(--bg);
+      z-index: 30;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    #loader.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 3px solid rgba(148, 163, 184, 0.25);
+      border-top-color: var(--accent);
+      animation: spin 0.85s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loader-text {
+      font-size: 14px;
+      font-weight: 550;
+      color: var(--text);
+    }
+
+    .loader-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 760px) {
+      .hint { display: none; }
+      .subtitle { display: none; }
+      .dock { bottom: 12px; padding: 6px 8px; }
+      button { padding: 6px 9px; font-size: 11.5px; }
+      .divider { display: none; }
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+      "@sparkjsdev/spark": "https://sparkjs.dev/releases/spark/2.5.0/spark.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <div id="loader">
+    <div class="spinner"></div>
+    <div class="loader-text" id="loader-status">Loading 3D Gaussian Splat...</div>
+    <div class="loader-sub">SYM Z1 Scooter · 92k Gaussians (5.4 MB compressed PLY)</div>
+  </div>
+
+  <div class="hud-top">
+    <div class="card">
+      <h1 class="title">SYM Z1 Scooter · 3DGS</h1>
+      <p class="subtitle">4K iPhone Blackmagic Camera → GPU COLMAP → gsplat MCMC (30k steps)</p>
+    </div>
+    <div class="top-links">
+      <a class="link-btn" href="https://github.com/chueh0000/scooter-3dgs" target="_blank" rel="noopener">
+        GitHub Repo
+      </a>
+      <a class="link-btn" href="https://github.com/chueh0000/scooter-3dgs/releases/download/v1.0.0/scooter_only_public.ply" target="_blank" rel="noopener">
+        Download .PLY
+      </a>
+    </div>
+  </div>
+
+  <div class="hint">Drag to orbit · Scroll to zoom · Right-drag to pan · Keys 1–6 presets</div>
+
+  <div class="card dock" role="toolbar" aria-label="Camera controls">
+    <button data-preset="front34" class="active">Front 3/4</button>
+    <button data-preset="left">Left</button>
+    <button data-preset="right">Right</button>
+    <button data-preset="front">Front</button>
+    <button data-preset="rear34">Rear 3/4</button>
+    <button data-preset="top">Top</button>
+    <span class="divider"></span>
+    <button id="btn-spin" class="active" title="Toggle auto-orbit">Auto-Orbit</button>
+    <button id="btn-theme" title="Toggle dark/light studio background">Light Studio</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
+
+    const container = document.getElementById("viewport");
+    const loaderEl = document.getElementById("loader");
+    const loaderStatus = document.getElementById("loader-status");
+    const btnSpin = document.getElementById("btn-spin");
+    const btnTheme = document.getElementById("btn-theme");
+    const presetButtons = Array.from(document.querySelectorAll("button[data-preset]"));
+
+    const THEMES = {
+      dark:  { bg: 0x0f1117, ring: 0xffffff, ringOpacity: 0.14 },
+      light: { bg: 0xf3f5f8, ring: 0x0f172a, ringOpacity: 0.14 },
+    };
+    let currentTheme = "dark";
+
+    // Target center of leveled scooter (floor at y = 0, mirrors at y ≈ 0.43)
+    const TARGET = new THREE.Vector3(0, 0.19, 0);
+
+    // Camera presets in Three.js Y-up coordinates (after rotating Z-up splat by -PI/2 around X)
+    const PRESETS = {
+      front34: new THREE.Vector3( 0.62, 0.36, -0.58),
+      left:    new THREE.Vector3( 0.00, 0.24, -0.84),
+      right:   new THREE.Vector3( 0.00, 0.24,  0.84),
+      front:   new THREE.Vector3( 0.86, 0.27,  0.00),
+      rear34:  new THREE.Vector3(-0.62, 0.36,  0.58),
+      top:     new THREE.Vector3( 0.04, 1.06, -0.04),
+    };
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(THEMES.dark.bg);
+
+    const camera = new THREE.PerspectiveCamera(
+      45,
+      window.innerWidth / window.innerHeight,
+      0.01,
+      50
+    );
+    camera.position.copy(PRESETS.front34);
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+    } catch (err) {
+      loaderStatus.textContent = "WebGL2 is required to view this 3D Gaussian Splat.";
+      throw err;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(TARGET);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 0.28;
+    controls.maxDistance = 2.6;
+    controls.maxPolarAngle = Math.PI * 0.56;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.9;
+    controls.update();
+
+    // Subtle circular studio turntable ring at y = 0
+    const ringGeo = new THREE.RingGeometry(0.39, 0.396, 96);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: THEMES.dark.ring,
+      transparent: true,
+      opacity: THEMES.dark.ringOpacity,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const studioRing = new THREE.Mesh(ringGeo, ringMat);
+    studioRing.position.y = 0.001;
+    scene.add(studioRing);
+
+    // Initialize SparkRenderer and load compressed 3DGS model
+    const spark = new SparkRenderer({ renderer });
+    scene.add(spark);
+
+    const splatMesh = new SplatMesh({ url: "./scooter.compressed.ply" });
+    // Convert right-handed Z-up (+X front, +Y left, +Z up) -> Three.js Y-up (+X front, +Y up, -Z left)
+    splatMesh.rotation.x = -Math.PI / 2;
+    scene.add(splatMesh);
+
+    const waitReady = splatMesh.initialized || Promise.resolve();
+    waitReady
+      .then(() => {
+        loaderEl.classList.add("hidden");
+      })
+      .catch((err) => {
+        console.error("Failed to load scooter splat:", err);
+        loaderStatus.textContent = "Failed to load 3D model. Check browser console for details.";
+      });
+
+    // Smooth camera preset transition
+    let transition = null;
+    function flyTo(presetName) {
+      const dest = PRESETS[presetName];
+      if (!dest) return;
+      transition = {
+        startPos: camera.position.clone(),
+        endPos: dest.clone(),
+        startTarget: controls.target.clone(),
+        endTarget: TARGET.clone(),
+        startTime: performance.now(),
+        duration: 650,
+      };
+      presetButtons.forEach((b) => b.classList.toggle("active", b.dataset.preset === presetName));
+    }
+
+    function stopAutoSpin() {
+      if (controls.autoRotate) {
+        controls.autoRotate = false;
+        btnSpin.classList.remove("active");
+      }
+    }
+
+    controls.addEventListener("start", () => {
+      transition = null;
+      stopAutoSpin();
+    });
+
+    presetButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        stopAutoSpin();
+        flyTo(btn.dataset.preset);
+      });
+    });
+
+    btnSpin.addEventListener("click", () => {
+      transition = null;
+      controls.autoRotate = !controls.autoRotate;
+      btnSpin.classList.toggle("active", controls.autoRotate);
+    });
+
+    btnTheme.addEventListener("click", () => {
+      currentTheme = currentTheme === "dark" ? "light" : "dark";
+      const t = THEMES[currentTheme];
+      document.body.classList.toggle("light", currentTheme === "light");
+      scene.background = new THREE.Color(t.bg);
+      ringMat.color.setHex(t.ring);
+      ringMat.opacity = t.ringOpacity;
+      btnTheme.textContent = currentTheme === "dark" ? "Light Studio" : "Dark Studio";
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const keyMap = { "1": "front34", "2": "left", "3": "right", "4": "front", "5": "rear34", "6": "top", "r": "front34", "R": "front34" };
+      if (keyMap[e.key]) {
+        stopAutoSpin();
+        flyTo(keyMap[e.key]);
+      } else if (e.key === " ") {
+        e.preventDefault();
+        btnSpin.click();
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    renderer.setAnimationLoop(() => {
+      if (transition) {
+        const elapsed = performance.now() - transition.startTime;
+        const u = Math.min(1, elapsed / transition.duration);
+        const ease = 1 - Math.pow(1 - u, 3);
+        camera.position.lerpVectors(transition.startPos, transition.endPos, ease);
+        controls.target.lerpVectors(transition.startTarget, transition.endTarget, ease);
+        if (u >= 1) transition = null;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>
