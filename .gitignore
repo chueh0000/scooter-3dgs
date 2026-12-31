@@ -1,0 +1,43 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Cloned third-party engines (installed via scripts/setup_env.sh)
+third_party/
+
+# Large media, datasets, and trained 3DGS outputs (keep empty folder placeholders)
+inputs/*
+!inputs/.gitkeep
+datasets/*
+!datasets/.gitkeep
+outputs/*
+!outputs/.gitkeep
+
+# Safety net for large binaries anywhere else in the repo
+*.mov
+*.MOV
+*.mp4
+*.MP4
+*.ply
+*.splat
+*.spz
+*.pt
+*.pth
+*.db
+*.db-shm
+*.db-wal
+
+# Logs, caches, and editor files
+*.log
+.cache/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
