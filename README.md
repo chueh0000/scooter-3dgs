@@ -76,8 +76,8 @@ flowchart LR
 ### One-Command Environment Install
 
 ```bash
-git clone <your-repo-url>
-cd <repo-folder>
+git clone https://github.com/chueh0000/scooter-3dgs.git
+cd scooter-3dgs
 bash scripts/setup_env.sh
 ```
 
