@@ -225,8 +225,11 @@
       color: var(--text-muted);
     }
 
-    @media (max-width: 760px) {
+    @media (max-width: 1200px) {
       .hint { display: none; }
+    }
+
+    @media (max-width: 760px) {
       .subtitle { display: none; }
       .dock { bottom: 12px; padding: 6px 8px; }
       button { padding: 6px 9px; font-size: 11.5px; }
@@ -295,8 +298,8 @@
     const presetButtons = Array.from(document.querySelectorAll("button[data-preset]"));
 
     const THEMES = {
-      dark:  { bg: 0x0f1117, ring: 0xffffff, ringOpacity: 0.14 },
-      light: { bg: 0xf3f5f8, ring: 0x0f172a, ringOpacity: 0.14 },
+      dark:  { bg: 0x0f1117, ring: 0x262b38 },
+      light: { bg: 0xf3f5f8, ring: 0xd3dae4 },
     };
     let currentTheme = "dark";
 
@@ -346,18 +349,19 @@
     controls.autoRotateSpeed = 0.9;
     controls.update();
 
-    // Subtle circular studio turntable ring at y = 0
-    const ringGeo = new THREE.RingGeometry(0.39, 0.396, 96);
+    // Opaque studio turntable ring at y = 0 so it renders in the opaque depth pass
+    // BEFORE SparkRenderer and is properly occluded behind the scooter splats.
+    const ringGeo = new THREE.RingGeometry(0.39, 0.395, 128);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
       color: THEMES.dark.ring,
-      transparent: true,
-      opacity: THEMES.dark.ringOpacity,
       side: THREE.DoubleSide,
-      depthWrite: false,
+      depthWrite: true,
+      depthTest: true,
     });
     const studioRing = new THREE.Mesh(ringGeo, ringMat);
     studioRing.position.y = 0.001;
+    studioRing.renderOrder = -10;
     scene.add(studioRing);
 
     // Initialize SparkRenderer and load compressed 3DGS model
@@ -426,7 +430,6 @@
       document.body.classList.toggle("light", currentTheme === "light");
       scene.background = new THREE.Color(t.bg);
       ringMat.color.setHex(t.ring);
-      ringMat.opacity = t.ringOpacity;
       btnTheme.textContent = currentTheme === "dark" ? "Light Studio" : "Dark Studio";
     });
 
